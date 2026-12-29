@@ -181,24 +181,6 @@ app.get('/', (req, res) => {
     res.send('Bot aktif ve çalışıyor.');
 });
 
-app.listen(port, () => {
-    console.log(`[LOG] Render HTTP sunucusu ${port} portunda dinleniyor.`);
-});
-
-process.on('unhandledRejection', (err) => {
-    console.error('[UNHANDLED REJECTION]', err);
-});
-
-process.on('uncaughtException', (err) => {
-    console.error('[UNCAUGHT EXCEPTION]', err);
-});
-
-client.on('error', (err) => {
-    console.error('[CLIENT ERROR]', err);
-});
-
-console.log('[LOG] TOKEN var mı:', Boolean(process.env.TOKEN), 'Uzunluk:', process.env.TOKEN ? process.env.TOKEN.length : 0);
-
-client.login(process.env.TOKEN)
-    .then(() => console.log('[LOG] login() promise çözüldü.'))
-    .catch((err) => console.error('[HATA] client.login başarısız:', err));
+client.on('debug', (msg) => console.log('[DEBUG]', msg));
+client.on('shardDisconnect', (event, id) => console.error(`[DISCONNECT ${id}] code=${event.code} reason=${event.reason}`));
+client.on('invalidated', () => console.error('[INVALIDATED] Oturum geçersiz kılındı.'));
