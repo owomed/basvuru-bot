@@ -152,6 +152,23 @@ client.on('messageCreate', async message => {
     }
 });
 
+client.on('debug', (msg) => {
+    if (msg.includes('Token') || msg.includes('Connect') || msg.includes('Identifying') || msg.includes('Heartbeat') || msg.includes('401') || msg.includes('404') || msg.includes('Close')) {
+        console.log('[DEBUG]', msg);
+    }
+});
+
+client.on('shardError', (err, shardId) => {
+    console.error(`[SHARD ${shardId} ERROR]`, err);
+});
+
+// 15 saniye içinde ready gelmezse uyar
+setTimeout(() => {
+    if (!client.isReady()) {
+        console.warn('[UYARI] 15 saniyede ready event gelmedi. ws durum:', client.ws?.status);
+    }
+}, 15000);
+
 // Botu Discord'a bağlayın
 client.login(process.env.TOKEN);
 
