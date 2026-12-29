@@ -184,9 +184,9 @@ setTimeout(() => {
 // const token = process.env.TOKEN?.trim();
 // console.log('[LOG] TOKEN var mı:', Boolean(token), 'Uzunluk:', token ? token.length : 0);
 
-client.login(token)
-    .then(() => console.log('[LOG] login() promise çözüldü.'))
-    .catch((err) => console.error('[HATA] client.login başarısız:', err));
+// client.login(token)
+//    .then(() => console.log('[LOG] login() promise çözüldü.'))
+//    .catch((err) => console.error('[HATA] client.login başarısız:', err));
 
 // Render için HTTP sunucusu
 const app = express();
