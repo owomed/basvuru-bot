@@ -181,8 +181,8 @@ setTimeout(() => {
 }, 15000);
 
 // Token kontrolü ve giriş
-const token = process.env.TOKEN?.trim();
-console.log('[LOG] TOKEN var mı:', Boolean(token), 'Uzunluk:', token ? token.length : 0);
+// const token = process.env.TOKEN?.trim();
+// console.log('[LOG] TOKEN var mı:', Boolean(token), 'Uzunluk:', token ? token.length : 0);
 
 client.login(token)
     .then(() => console.log('[LOG] login() promise çözüldü.'))
