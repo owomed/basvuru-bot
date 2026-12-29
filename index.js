@@ -10,16 +10,16 @@ const {
 } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
+const express = require('express');
 require('dotenv').config();
 
-// Client'ı oluştururken Discord.js v14 için gerekli Intenleri kullanın.
-// 'MessageContent' intent'inin Discord Developer Portal'da da etkinleştirildiğinden emin olun.
+// Client'ı oluştururken Discord.js v14 için gerekli Intentleri kullanın.
 const client = new Client({
     intents: [
         IntentsBitField.Flags.Guilds,
         IntentsBitField.Flags.GuildMembers,
         IntentsBitField.Flags.GuildMessages,
-        IntentsBitField.Flags.MessageContent, // Mesaj içeriğini okumak için bu intent GEREKLİ
+        IntentsBitField.Flags.MessageContent,
         IntentsBitField.Flags.DirectMessages,
     ],
     partials: [Partials.Channel]
@@ -38,14 +38,11 @@ for (const file of commandFiles) {
     const filePath = path.join(commandsPath, file);
     const command = require(filePath);
 
-    // Komutun slash komutu mu yoksa normal komut mu olduğunu kontrol edin
-    // Eğer 'data' ve 'execute' varsa slash komutu olarak yükle
     if ('data' in command && 'execute' in command) {
         client.slashCommands.set(command.data.name, command);
         slashCommandsData.push(command.data.toJSON());
     }
 
-    // Eğer 'name' varsa prefix komutu olarak yükle
     if ('name' in command) {
         client.commands.set(command.name, command);
     }
@@ -71,19 +68,47 @@ for (const file of eventFiles) {
 }
 console.log('[LOG] Eventler başarıyla yüklendi.');
 
+// --- Hata ve Bağlantı Logları ---
+process.on('unhandledRejection', (err) => {
+    console.error('[UNHANDLED REJECTION]', err);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('[UNCAUGHT EXCEPTION]', err);
+});
+
+client.on('error', (err) => {
+    console.error('[CLIENT ERROR]', err);
+});
+
+client.on('debug', (msg) => {
+    console.log('[DEBUG]', msg);
+});
+
+client.on('shardError', (err, shardId) => {
+    console.error(`[SHARD ${shardId} ERROR]`, err);
+});
+
+client.on('shardDisconnect', (event, id) => {
+    console.error(`[DISCONNECT ${id}] code=${event.code} reason=${event.reason}`);
+});
+
+client.on('invalidated', () => {
+    console.error('[INVALIDATED] Oturum geçersiz kılındı.');
+});
+
 // --- Slash Komutlarını Kaydetme ---
 client.once('ready', async () => {
     console.log(`[LOG] Bot ${client.user.tag} olarak aktif!`);
-    
+
     if (slashCommandsData.length > 0) {
         try {
             console.log('[LOG] Slash komutları Discord\'a kaydediliyor.');
-            const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+            const rest = new REST({ version: '10' }).setToken(process.env.TOKEN?.trim());
 
             await rest.put(
-                Routes.applicationCommands(client.user.id), {
-                    body: slashCommandsData
-                },
+                Routes.applicationCommands(client.user.id),
+                { body: slashCommandsData }
             );
             console.log('[LOG] Slash komutları başarıyla kaydedildi!');
         } catch (error) {
@@ -93,7 +118,6 @@ client.once('ready', async () => {
         console.log('[LOG] Hiçbir slash komutu bulunamadı. Kayıt işlemi atlandı.');
     }
 
-    // Botun durumunu ayarlayın
     client.user.setPresence({
         activities: [{
             name: 'MED OwO :( ',
@@ -111,7 +135,7 @@ client.on('interactionCreate', async interaction => {
     if (!command) return;
 
     console.log(`[LOG] Bir slash komutu kullanıldı: /${interaction.commandName}`);
-    
+
     try {
         await command.execute(interaction);
     } catch (error) {
@@ -126,16 +150,13 @@ client.on('interactionCreate', async interaction => {
 
 // --- Prefixli Mesaj Olayını İşleme ---
 client.on('messageCreate', async message => {
-    // Mesajın bot tarafından gönderilip gönderilmediğini, prefix ile başlayıp başlamadığını ve DM kanalı olup olmadığını kontrol edin.
     if (message.author.bot || !message.content.startsWith(prefix) || message.channel.type === 'dm') {
         return;
     }
 
-    // Komutu ve argümanları ayırın
     const args = message.content.slice(prefix.length).trim().split(/ +/);
     const commandName = args.shift().toLowerCase();
-    
-    // Komutu adına veya takma adına (alias) göre bul
+
     const command = client.commands.get(commandName) || client.commands.find(cmd => cmd.aliases && cmd.aliases.includes(commandName));
 
     if (!command) {
@@ -152,16 +173,6 @@ client.on('messageCreate', async message => {
     }
 });
 
-client.on('debug', (msg) => {
-    if (msg.includes('Token') || msg.includes('Connect') || msg.includes('Identifying') || msg.includes('Heartbeat') || msg.includes('401') || msg.includes('404') || msg.includes('Close')) {
-        console.log('[DEBUG]', msg);
-    }
-});
-
-client.on('shardError', (err, shardId) => {
-    console.error(`[SHARD ${shardId} ERROR]`, err);
-});
-
 // 15 saniye içinde ready gelmezse uyar
 setTimeout(() => {
     if (!client.isReady()) {
@@ -169,11 +180,15 @@ setTimeout(() => {
     }
 }, 15000);
 
-// Botu Discord'a bağlayın
-client.login(process.env.TOKEN);
+// Token kontrolü ve giriş
+const token = process.env.TOKEN?.trim();
+console.log('[LOG] TOKEN var mı:', Boolean(token), 'Uzunluk:', token ? token.length : 0);
 
-// Render için HTTP sunucusu (Aynı bırakıldı)
-const express = require('express');
+client.login(token)
+    .then(() => console.log('[LOG] login() promise çözüldü.'))
+    .catch((err) => console.error('[HATA] client.login başarısız:', err));
+
+// Render için HTTP sunucusu
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -181,6 +196,6 @@ app.get('/', (req, res) => {
     res.send('Bot aktif ve çalışıyor.');
 });
 
-client.on('debug', (msg) => console.log('[DEBUG]', msg));
-client.on('shardDisconnect', (event, id) => console.error(`[DISCONNECT ${id}] code=${event.code} reason=${event.reason}`));
-client.on('invalidated', () => console.error('[INVALIDATED] Oturum geçersiz kılındı.'));
+app.listen(port, () => {
+    console.log(`[LOG] Render HTTP sunucusu ${port} portunda dinleniyor.`);
+});
